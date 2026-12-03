@@ -1,26 +1,53 @@
-from fastapi import FastAPI
+import os
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from dotenv import load_dotenv
 
-from app.routes import userauth, Maintance, JobMatchingLogic, JobApplicationStatusUpdation
-from app.core.db_config import engine, Base
-# Import all models to register them with Base
-from app.models.user import User
-from app.models.jobs import Job
-from app.models.job_applications import JobApplication
-from app.models.worker_availability import WorkerAvailability
-
-
-app=FastAPI(title="Mazdoori API",description="API for Mazdoori Platform",version="1.0.0"
+from app.routes import (
+    JobApplicationStatusUpdation,
+    JobMatchingLogic,
+    Maintance,
+    userauth,
 )
+
+load_dotenv()
+
+app = FastAPI(
+    title="Mazdoori API",
+    description="API for Mazdoori Agricultural Labor Matching Platform",
+    version="1.1.0",
+)
+
+raw_origins = os.getenv(
+    "ALLOWED_ORIGINS",
+    "http://localhost:5173,http://127.0.0.1:5173",
+)
+allowed_origins = [origin.strip() for origin in raw_origins.split(",") if origin.strip() and origin.strip() != "*"]
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Allows all origins
+    allow_origins=allowed_origins,
     allow_credentials=True,
-    allow_methods=["*"],  # Allows all methods
-    allow_headers=["*"],  # Allows all headers
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-Admin-Token"],
 )
-Base.metadata.create_all(bind=engine)
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["X-XSS-Protection"] = "0"
+    return response
+
+
+@app.get("/health", tags=["Health"])
+def health_check():
+    return {"status": "ok"}
+
+
 app.include_router(userauth.router)
 app.include_router(Maintance.router)
 app.include_router(JobMatchingLogic.router)

@@ -1,46 +1,60 @@
-from pydantic import BaseModel, Field
-from typing import Optional
-from uuid import UUID
 from enum import Enum
+from uuid import UUID
+from pydantic import BaseModel, Field, field_validator
+
 
 class UserRole(str, Enum):
     FARMER = "FARMER"
     WORKER = "WORKER"
 
-# Step 1: Send OTP
+
 class PhoneRequest(BaseModel):
     phone: str = Field(..., min_length=10, max_length=15)
 
-# Step 2: Verify OTP
+    @field_validator("phone")
+    @classmethod
+    def validate_phone(cls, v: str) -> str:
+        cleaned = v.strip()
+        digits = cleaned.lstrip("+")
+        if not digits.isdigit() or not (10 <= len(digits) <= 15):
+            raise ValueError("Phone number must contain 10 to 15 digits")
+        return cleaned
+
+
 class OTPVerify(BaseModel):
-    phone: str
-    otp: str
+    phone: str = Field(..., min_length=10, max_length=15)
+    otp: str = Field(..., min_length=4, max_length=8)
 
-# Step 3: Register with location
+
 class OTPRegisterRequest(BaseModel):
-    phone: str
-    otp: str
+    phone: str = Field(..., min_length=10, max_length=15)
+    otp: str = Field(..., min_length=4, max_length=8)
     role: UserRole
-    latitude: float = Field(..., description="User's latitude (required)")
-    longitude: float = Field(..., description="User's longitude (required)")
+    latitude: float = Field(..., ge=-90.0, le=90.0, description="User's latitude (required)")
+    longitude: float = Field(..., ge=-180.0, le=180.0, description="User's longitude (required)")
 
-# User output schema
+
+class CheckPhoneResponse(BaseModel):
+    message: str
+    phone: str
+    is_registered: bool
+
+
 class UserOut(BaseModel):
     id: UUID
     phone: str
     name: str | None = None
     role: UserRole | None
-    latitude: float  # Required field
-    longitude: float  # Required field
+    latitude: float
+    longitude: float
 
     model_config = {
         "from_attributes": True
     }
 
-# Login/Register response with redirect info
+
 class UserLoginResponse(BaseModel):
     message: str
     access_token: str
-    redirect_to: str  # "farmer_home" or "worker_home"
+    redirect_to: str
     user: UserOut
-

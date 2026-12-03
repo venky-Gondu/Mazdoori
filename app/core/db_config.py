@@ -1,26 +1,32 @@
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker, declarative_base
+import logging
 import os
 from dotenv import load_dotenv
+from sqlalchemy import create_engine
+from sqlalchemy.orm import declarative_base, sessionmaker
 
 load_dotenv()
 
-DATABASE_URL= os.getenv("DATABASE_URL")
+logger = logging.getLogger(__name__)
 
-engine = create_engine(DATABASE_URL)
-SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+DATABASE_URL = os.getenv("DATABASE_URL")
+
+engine = create_engine(DATABASE_URL) if DATABASE_URL else None
+SessionLocal = (
+    sessionmaker(bind=engine, autoflush=False, autocommit=False)
+    if engine is not None
+    else None
+)
 Base = declarative_base()
 
 
 def get_db():
+    if SessionLocal is None:
+        raise RuntimeError("DATABASE_URL is not configured")
+    db = SessionLocal()
     try:
-        db = SessionLocal()
-        print("DB session created")
         yield db
-    except Exception as e:
-        print(f"Error during DB session context: {e}")
-        raise e
+    except Exception:
+        logger.exception("Database session error")
+        raise
     finally:
         db.close()
-        print("🔒 DB session closed")
-

@@ -1,30 +1,39 @@
-from datetime import datetime,timedelta,time
-from typing import Optional
-import jwt
 import os
-from dotenv import load_dotenv
 import time as time_module
+import jwt
+from dotenv import load_dotenv
 
 load_dotenv()
 
 
-SECRET_KEY = os.getenv("SECRET_KEY")
-ALGORITHM = os.getenv("ALGORITHM", "HS256")
-ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", 1440))
+def _get_secret_key() -> str:
+    secret = os.getenv("SECRET_KEY")
+    if not secret:
+        raise RuntimeError("SECRET_KEY environment variable is not configured")
+    return secret
 
 
+def _get_algorithm() -> str:
+    return os.getenv("ALGORITHM", "HS256")
 
-def create_access_token(data: dict):
+
+def _get_expire_minutes() -> int:
+    return int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", 1440))
+
+
+def create_access_token(data: dict) -> str:
     to_encode = data.copy()
-    if not data['role']:
-        to_encode['role'] = 'farmer'
-    expire = time_module.time() + (ACCESS_TOKEN_EXPIRE_MINUTES * 60)
-    to_encode.update({"exp": expire})
-    return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+    if not to_encode.get("role"):
+        to_encode["role"] = "FARMER"
+    now = int(time_module.time())
+    expire = now + (_get_expire_minutes() * 60)
+    to_encode.update({"iat": now, "exp": expire})
+    return jwt.encode(to_encode, _get_secret_key(), algorithm=_get_algorithm())
+
 
 def verify_access_token(token: str):
     try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        payload = jwt.decode(token, _get_secret_key(), algorithms=[_get_algorithm()])
         return payload
     except jwt.ExpiredSignatureError:
         return None

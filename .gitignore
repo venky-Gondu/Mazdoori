@@ -34,3 +34,7 @@ Thumbs.db
 
 # sync_db File
 sync_db.py
+
+#Deployement
+docker-compose.yml
+Dockerfile

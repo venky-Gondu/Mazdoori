@@ -1,85 +1,95 @@
-const BASE_URL = `http://${window.location.hostname}:8000`;
+const BASE_URL = import.meta.env.VITE_API_URL || `http://${window.location.hostname}:8000`;
 
 const getHeaders = () => {
     const token = localStorage.getItem('access_token');
     return {
         'Content-Type': 'application/json',
-        ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
     };
 };
 
-export const api = {
-    checkPhone: async (phone) => {
-        const res = await fetch(`${BASE_URL}/userauth/check_phone`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ phone })
-        });
-        return res.json();
-    },
+async function request(path, options = {}) {
+    const res = await fetch(`${BASE_URL}${path}`, options);
+    let data = null;
+    try {
+        data = await res.json();
+    } catch {
+        data = null;
+    }
 
-    verifyRegister: async (data) => {
-        const res = await fetch(`${BASE_URL}/userauth/verify-register`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(data)
-        });
-        return res.json();
-    },
-
-    getJobs: async (workerId) => {
-        const res = await fetch(`${BASE_URL}/Finding/jobs/${workerId}`, {
-            headers: getHeaders()
-        });
-        return res.json();
-    },
-
-    applyForJob: async (jobId, workerId) => {
-        const res = await fetch(`${BASE_URL}/Finding/apply/${jobId}/${workerId}`, {
-            method: 'POST',
-            headers: getHeaders()
-        });
-        if (res.status === 409) {
-            return { alreadyApplied: true, message: "Already applied" };
+    if (!res.ok) {
+        if (res.status === 401) {
+            localStorage.removeItem('access_token');
+            localStorage.removeItem('user_role');
+            localStorage.removeItem('user_data');
         }
-        return res.json();
-    },
+        const err = new Error(data?.detail || `Request failed (${res.status})`);
+        err.status = res.status;
+        err.detail = data?.detail || 'Something went wrong';
+        throw err;
+    }
 
-    getFarmerJobs: async (farmerId) => {
-        const res = await fetch(`${BASE_URL}/Jobs/UserJobs/${farmerId}`, {
-            headers: getHeaders()
-        });
-        return res.json();
-    },
+    return data;
+}
 
-    createJob: async (jobData) => {
-        const res = await fetch(`${BASE_URL}/Jobs/CreateJob`, {
+export const api = {
+    checkPhone: (phone) =>
+        request('/userauth/check_phone', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ phone }),
+        }),
+
+    verifyLogin: (data) =>
+        request('/userauth/verify-login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data),
+        }),
+
+    verifyRegister: (data) =>
+        request('/userauth/verify-register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data),
+        }),
+
+    getJobs: (workerId) =>
+        request(`/Finding/jobs/${workerId}`, {
+            headers: getHeaders(),
+        }),
+
+    applyForJob: (jobId, workerId) =>
+        request(`/Finding/apply/${jobId}/${workerId}`, {
             method: 'POST',
             headers: getHeaders(),
-            body: JSON.stringify(jobData)
-        });
-        return res.json();
-    },
+        }),
 
-    getJobApplicants: async (jobId) => {
-        const res = await fetch(`${BASE_URL}/Jobs/Applicants/${jobId}`, {
-            headers: getHeaders()
-        });
-        return res.json();
-    },
+    getFarmerJobs: (farmerId) =>
+        request(`/Jobs/UserJobs/${farmerId}`, {
+            headers: getHeaders(),
+        }),
 
-    updateApplicationStatus: async (appId, status) => {
-        const res = await fetch(`${BASE_URL}/Jobs/UpdateJobApplicationStatus/${appId}?status=${status}`, {
+    createJob: (jobData) =>
+        request('/Jobs/CreateJob', {
+            method: 'POST',
+            headers: getHeaders(),
+            body: JSON.stringify(jobData),
+        }),
+
+    getJobApplicants: (jobId) =>
+        request(`/Jobs/Applicants/${jobId}`, {
+            headers: getHeaders(),
+        }),
+
+    updateApplicationStatus: (appId, status) =>
+        request(`/Jobs/UpdateJobApplicationStatus/${appId}?status=${status}`, {
             method: 'PUT',
-            headers: getHeaders()
-        });
-        return res.json();
-    },
+            headers: getHeaders(),
+        }),
 
-    getMyApplications: async (workerId) => {
-        const res = await fetch(`${BASE_URL}/Jobs/MyApplications/${workerId}`, {
-            headers: getHeaders()
-        });
-        return res.json();
-    }
+    getMyApplications: (workerId) =>
+        request(`/Jobs/MyApplications/${workerId}`, {
+            headers: getHeaders(),
+        }),
 };
